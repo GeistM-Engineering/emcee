@@ -87,3 +87,22 @@ test('an upstream that is not there is a 502, not a hang', async () => {
 test('no upstream is a mistake at mount time, not at the first request', () => {
   assert.throws(() => front({}), /no upstream/);
 });
+
+test('an upstream that drops mid-answer closes the visitor too, instead of leaving them hanging', async () => {
+  const up = await listen((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html', 'content-length': '100000' });
+    res.write('x'.repeat(1000));
+    setTimeout(() => req.socket.destroy(), 50);          // nginx restart, php-fpm crash
+  });
+  const door = await listen(front({ upstream: `http://127.0.0.1:${portOf(up)}` }));
+  const outcome = await new Promise((ok) => {
+    const hung = setTimeout(() => ok('still open after 3s'), 3000);
+    http.get({ host: '127.0.0.1', port: portOf(door), path: '/' }, (res) => {
+      res.on('data', () => {});
+      res.on('error', () => {});                         // a truncated answer may surface as ECONNRESET
+      res.on('close', () => { clearTimeout(hung); ok(res.complete ? 'complete' : 'closed short'); });
+    }).on('error', () => { clearTimeout(hung); ok('closed short'); });
+  });
+  up.closeAllConnections(); door.closeAllConnections(); up.close(); door.close();
+  assert.equal(outcome, 'closed short');
+});
