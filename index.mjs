@@ -15,9 +15,7 @@
 //   emcee.attach(router)       read: GET /status, GET /site/:domain?days=7
 //                              (public for now; controls on this data come later)
 //   app.use(emcee.front({upstream}))  the front door: stream every request to the
-//                              upstream that serves the sites (lib/front.mjs);
-//                              its .upgrade(req, socket, head) carries WebSocket
-//                              upgrades the same way, from the server's 'upgrade' event
+//                              upstream that serves the sites (lib/front.mjs)
 //
 // Unconfigured, observe() is a pass-through and the read routes answer 503 naming
 // what's missing — it never guesses a connection.
